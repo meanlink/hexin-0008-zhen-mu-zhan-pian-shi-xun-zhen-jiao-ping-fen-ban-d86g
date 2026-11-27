@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Radley&display=swap');
+:root {
+  --paper: oklch(93% .036 102); --surface: oklch(97% .022 101); --ink: oklch(26% .033 150);
+  --line: oklch(77% .056 102); --muted: oklch(46% .046 134); --accent: oklch(39% .072 151);
+  --chalk: oklch(89% .062 119); --needle: oklch(85% .073 71); --thread: oklch(42% .104 50);
+  --body-font: "Atkinson Hyperlegible Next", sans-serif; --heading-font: "Radley", serif;
+}
+.masthead { border-bottom: 2px dashed var(--accent); background: var(--chalk) }
+.login-brand { border: 2px dashed var(--accent); padding: 2.5rem; background: var(--chalk) }
+.main-nav { background: var(--surface) }
+.workbench { display: grid; grid-template-columns: minmax(0,2.35fr) minmax(15rem,1fr); gap: 1.3rem; align-items: start }
+.workbench:not(:has(.order-slip)) { grid-template-columns: 1fr }
+#felt-collection { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap: .9rem }
+.felt-label, .order-slip, .trace-board, .practice-slip { padding: 1rem; border: 1px solid var(--line); background: var(--surface) }
+.felt-label { border: 2px dashed var(--line); outline: 2px solid var(--paper); outline-offset: -6px }
+.felt-label.reference, .trace-board { background: var(--chalk) }
+.felt-label h3 { margin: .55em 0 }
+.felt-code { font-weight: 700; font-variant-numeric: tabular-nums }
+.order-slip { display: grid; gap: .6rem; border: 2px solid var(--accent); border-bottom-style: dashed }
+.felt-pick { max-width: 24rem; margin-bottom: .9rem }
+.trace-board canvas { display: block; width: 100%; height: auto; margin-top: .6rem; border-block: 1px dashed var(--accent) }
+.control-line, .verify-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem }
+.control-line label, .verify-line label { min-width: 8rem; flex: 1 1 12rem }
+.control-line [data-status], .verify-line [data-status] { flex-basis: 100%; margin: 0 }
+.review-sheet { border: 1px solid var(--line); background: var(--surface); padding: clamp(.78rem, 2vw, 1.35rem) }
+.band { list-style: none; margin: 0 0 1rem; padding: 0; max-width: 50rem }
+.band li { display: grid; grid-template-columns: 3.2rem minmax(0,1fr) 4rem 6.2rem; gap: .5rem; align-items: center; border-bottom: 1px dashed var(--line); padding: .55rem 0 }
+.score-axis { position: relative; height: .34rem; background: var(--chalk) }
+.score-axis:before { content: ''; position: absolute; left: 50%; width: 2px; top: -.32rem; bottom: -.32rem; background: var(--accent) }
+.score-axis span { position: absolute; background: var(--thread); width: .7rem; height: .7rem; border-radius: 50%; left: var(--at); top: 50%; transform: translate(-50%, -50%) }
+.candidate, .assigned { background: var(--needle) }
+.exempt { border-style: dashed }
+.usual, .verified { background: var(--chalk) }
+#slip-tray { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(25rem,100%),1fr)); gap: 1rem }
+.practice-slip { border-left: .4rem solid var(--accent) }
+.practice-slip header { display: flex; justify-content: space-between; gap: .55rem; margin-bottom: .6rem }
+@media (max-width: 767px) {
+  .workbench { grid-template-columns: minmax(0,1fr) }
+  .band li { grid-template-columns: 2.7rem minmax(0,1fr) 3.2rem 5.4rem; gap: .36rem }
+}

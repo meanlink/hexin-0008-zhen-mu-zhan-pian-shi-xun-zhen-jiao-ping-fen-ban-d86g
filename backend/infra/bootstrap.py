@@ -27,6 +27,17 @@ def migrate():
                 if statement.strip():
                     db.execute(statement)
             db.execute("INSERT INTO schema_migrations(migration) VALUES (%s)", (source.name,))
+        # A worker restart must not strand requests that were waiting for a
+        # pattern's reference set: requeue the ones whose pattern can fit now.
+        from needle import reviews
+        from needle.ledger import reference_rows
+        from needle.reference import boundary_problem
+        for pattern in ("straight", "curve"):
+            if boundary_problem(reference_rows(db, pattern)):
+                continue
+            pending = reviews.resume(db, pattern)
+            for job in pending:
+                reviews.requeue(job["job_id"], job["felt_code"])
 
 
 def seed_demo():

@@ -1,5 +1,6 @@
 export const roles = Object.freeze({viewer: '查阅', operator: '操作员', admin: '负责人'});
-export const jobStates = Object.freeze({queued: '排队中', running: '计算中', done: '已完成', failed: '失败'});
+export const jobStates = Object.freeze({queued: '排队中', running: '计算中', waiting: '等待基准', done: '已完成',
+  failed: '失败', invalidated: '已失效'});
 const sessionKey = 'hexin.session';
 
 export function identity() {

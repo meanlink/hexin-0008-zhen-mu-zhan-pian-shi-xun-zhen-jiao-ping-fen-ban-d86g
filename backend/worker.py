@@ -3,14 +3,20 @@ import logging
 from pathlib import Path
 
 from fastapi import HTTPException
-from fastapi.encoders import jsonable_encoder
 
 import domain
-from infra.queue import PENDING, PROCESSING, redis, state
+from infra.db import tx
+from infra.queue import PENDING, PROCESSING, redis
 from infra.roles import JobState
+from needle import reviews
 
 HEARTBEAT = Path("/tmp/hexin-heartbeat")
 logger = logging.getLogger(__name__)
+
+
+def read_state(job_id):
+    with tx() as db:
+        return db.one("SELECT state, reason FROM boundary_jobs WHERE job_id=%s", (job_id,))
 
 
 def run():
@@ -24,15 +30,37 @@ def run():
         if item is None:
             continue
         job = json.loads(item)
+        job_id = job["id"]
         try:
-            state(job["id"], JobState.RUNNING)
-            result = handlers[job["kind"]](job["payload"])
-            state(job["id"], JobState.DONE, result=jsonable_encoder(result))
+            with tx() as db:
+                reviews.ensure_job(db, job_id, job["payload"].get("felt"))
+                reviews.start(db, job_id)
+            reviews.cache(job_id, JobState.RUNNING.value)
+            result = handlers[job["kind"]](job["payload"], job_id)
+            if result is not None:
+                # The handler published the result and its `done` status itself
+                # while holding the pattern generation lock, so a retirement can
+                # never be overwritten by a late stale completion here.
+                pass
+            else:
+                # The handler parked the job (waiting for references), asked for a
+                # retry, or failed; reconcile the cached status with the database.
+                row = read_state(job_id) or {}
+                if row.get("state") == "waiting":
+                    reviews.cache(job_id, JobState.WAITING.value, reason=row.get("reason"))
+                elif row.get("state") == "failed":
+                    reviews.cache(job_id, JobState.FAILED.value, reason=row.get("reason"))
+                elif row.get("state") == "queued":
+                    reviews.cache(job_id, JobState.QUEUED.value, reason=row.get("reason"))
         except HTTPException as error:
-            state(job["id"], JobState.FAILED, error=str(error.detail))
+            with tx() as db:
+                reviews.finish(db, job_id, "failed", str(error.detail))
+            reviews.cache(job_id, JobState.FAILED.value, reason=str(error.detail))
         except Exception:
-            logger.exception("Calculation failed for %s", job["id"])
-            state(job["id"], JobState.FAILED, error="模型计算失败，请核对输入后重试")
+            logger.exception("Calculation failed for %s", job_id)
+            with tx() as db:
+                reviews.finish(db, job_id, "failed", "模型计算失败，请核对输入后重试")
+            reviews.cache(job_id, JobState.FAILED.value, reason="模型计算失败，请核对输入后重试")
         redis.lrem(PROCESSING, 1, item)
 
 

@@ -15,11 +15,11 @@ redis = Redis.from_url(REDIS_URL, decode_responses=True, socket_connect_timeout=
 router = APIRouter(prefix="/jobs")
 
 
-def enqueue(kind, payload):
-    job_id = uuid4().hex
+def enqueue(kind, payload, job_id=None):
+    job_id = job_id or uuid4().hex
     message = {"id": job_id, "kind": kind, "payload": payload}
     with redis.pipeline() as pipe:
-        pipe.set(f"job:{job_id}", json.dumps({"id": job_id, "status": JobState.QUEUED}), ex=TTL)
+        pipe.set(f"job:{job_id}", json.dumps({"id": job_id, "status": JobState.QUEUED.value}), ex=TTL)
         pipe.lpush(PENDING, json.dumps(message, ensure_ascii=False))
         pipe.execute()
     return job_id

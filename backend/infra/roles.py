@@ -10,5 +10,7 @@ class Role(str, Enum):
 class JobState(str, Enum):
     QUEUED = "queued"
     RUNNING = "running"
+    WAITING = "waiting"
     DONE = "done"
     FAILED = "failed"
+    INVALIDATED = "invalidated"

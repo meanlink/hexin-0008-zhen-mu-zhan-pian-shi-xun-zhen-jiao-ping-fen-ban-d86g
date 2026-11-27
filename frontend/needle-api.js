@@ -8,6 +8,8 @@ export const needle = {
   registerFelt: body => post('/felts', body),
   readings: code => api('/felts/' + segment(code) + '/stitches'),
   mark: (code, body) => post('/felts/' + segment(code) + '/stitches', body),
+  reference: pattern => api('/felts/reference/' + segment(pattern)),
+  retire: code => post('/felts/' + segment(code) + '/retire', {}),
   async boundary(code) {
     const response = await post('/felts/' + segment(code) + '/boundary');
     return pollJob(response.job_id);

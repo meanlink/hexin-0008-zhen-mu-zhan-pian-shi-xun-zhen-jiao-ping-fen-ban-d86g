@@ -4,18 +4,21 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import OneClassSVM
 
 from infra.db import tx
-from needle.ledger import felt, reference_rows, samples
+from needle import reviews
+from needle.ledger import felt, pattern_revision, reference_rows, samples
 from needle.measurements import vector
+from needle.reference import boundary_problem
+
+MAX_ATTEMPTS = 5
 
 
 class Boundary:
     def __init__(self, rows):
+        problem = boundary_problem(rows)
+        if problem:
+            raise HTTPException(422, problem)
         self.count = len(rows)
-        if self.count < 8:
-            raise HTTPException(422, "该练习线型至少需要八个已确认基准针脚")
         vectors = np.asarray([vector(row, row["nominal_mm"]) for row in rows])
-        if np.linalg.matrix_rank(vectors - vectors.mean(axis=0)) < 2:
-            raise HTTPException(422, "基准针脚几何分布不足以估计边界")
         self.scaler = StandardScaler().fit(vectors)
         self.model = OneClassSVM(kernel="rbf", gamma="scale", nu=.15).fit(self.scaler.transform(vectors))
 
@@ -30,12 +33,49 @@ class Boundary:
                 "standard": [float(x) for x in coords[0]], "label": row["label"]}
 
 
-def compute(payload):
+def compute(payload, job_id):
     with tx() as db:
         strip = felt(db, payload["felt"])
         if strip["cohort"] != "exercise":
             raise HTTPException(409, "目标须为练习毡")
-        model = Boundary(reference_rows(db, strip["pattern"]))
-        needles = [model.judge(row, strip["nominal_mm"]) for row in samples(db, strip["code"])]
-        return {"felt": strip["code"], "pattern": strip["pattern"], "reference_count": model.count,
-                "needles": needles}
+        pattern = strip["pattern"]
+        revision = pattern_revision(db, pattern)
+        rows = reference_rows(db, pattern)
+        needles = samples(db, strip["code"])
+
+    problem = boundary_problem(rows)
+    if problem:
+        wake = False
+        with tx() as db:
+            wake = reviews.park_or_retry(db, job_id, strip["code"], pattern, "基准不足：" + problem)
+        if wake:
+            reviews.requeue(job_id, strip["code"])
+        return None
+
+    model = Boundary(rows)
+    result = {"felt": strip["code"], "pattern": pattern, "reference_count": model.count,
+              "revision": revision,
+              "needles": [model.judge(row, strip["nominal_mm"]) for row in needles]}
+
+    wake = False
+    with tx() as db:
+        if reviews.commit_run(db, job_id, strip["code"], pattern, revision,
+                              sorted({row["felt_code"] for row in rows}), model.count, result):
+            return result
+        # A retirement changed the reference generation while we were fitting.
+        # This score is stale: never show or reuse it, recompute or wait instead.
+        if reviews.attempts(db, job_id) >= MAX_ATTEMPTS:
+            reviews.finish(db, job_id, "failed", "基准毡刚刚变动，请重新发起回看")
+            return None
+        latest = reference_rows(db, pattern)
+        problem = boundary_problem(latest)
+        if problem:
+            wake = reviews.park_or_retry(db, job_id, strip["code"], pattern, "基准不足：" + problem)
+        else:
+            reviews.retry(db, job_id)
+            wake = True
+
+    if wake:
+        reviews.requeue(job_id, strip["code"])
+    return None
+

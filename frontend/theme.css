@@ -38,3 +38,16 @@
   .workbench { grid-template-columns: minmax(0,1fr) }
   .band li { grid-template-columns: 2.7rem minmax(0,1fr) 3.2rem 5.4rem; gap: .36rem }
 }
+
+.reference-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(24rem,100%),1fr)); gap: 1rem; margin-bottom: 1.4rem }
+.reference-panel { padding: 1rem; border: 1px solid var(--line); background: var(--surface) }
+.reference-panel.paused { border: 2px solid var(--error) }
+.reference-list { list-style: none; margin: 0 0 .6rem; padding: 0 }
+.reference-row { display: grid; grid-template-columns: 5.5rem minmax(0,1fr) auto auto; gap: .5rem; align-items: center; padding: .42rem 0; border-bottom: 1px dashed var(--line) }
+.reference-row.retired { color: var(--muted); text-decoration: line-through }
+.reference-row.retired .felt-code { text-decoration: none }
+.reference-row .retire { background: transparent; color: var(--error); border-color: var(--error); padding: .18rem .55rem; font-size: .85em }
+.pause-banner { border: 1px dashed var(--error); color: var(--error); padding: .55rem .7rem; background: color-mix(in oklch, var(--error) 8%, var(--surface)) }
+.ok-line { color: var(--accent) }
+.tag.retired, .tag.invalidated { border-color: var(--error); color: var(--error) }
+.practice-slip.invalidated { border-left-color: var(--error); opacity: .85 }

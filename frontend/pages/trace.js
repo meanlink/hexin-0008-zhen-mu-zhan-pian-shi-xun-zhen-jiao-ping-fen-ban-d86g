@@ -6,6 +6,7 @@ import {can, esc, flash, table, tag} from '../ui.js';
 
 function stitchForm(strip, count) {
   if (!can('operator','admin') || (strip.cohort === 'reference' && !can('admin'))) return '';
+  if (strip.retired_at) return '<p class="empty">该基准毡已停用，不能再补标或参与拟合。</p>';
   return `<form id="mark-needle" class="order-slip">
     <h3>添加针脚标注</h3>
     <label>针号<input name="ordinal" type="number" min="1" max="100" value="${Math.min(100, count + 1)}" required></label>
@@ -31,6 +32,7 @@ export async function trace(root) {
     const next = stitches.length ? stitches[stitches.length - 1].ordinal : 0;
     sheet.innerHTML = `<div class="workbench">
       <div><div class="trace-board"><h3>${esc(felt.code)} · ${esc(felt.lesson)}</h3>${tag(cohorts[felt.cohort])}
+        ${felt.retired_at ? tag('已停用', 'retired') : ''}
         <canvas id="needle-map" width="900" height="178" aria-label="针脚坐标带"></canvas></div>
         ${table(['针号','节距 mm','偏移 mm','拉力 N','标注'],stitches.map(row => [row.ordinal, row.pitch_mm, row.offset_mm,
           row.tension_n, labels[row.label]]))}</div>${stitchForm(felt, next)}</div>`;
@@ -38,8 +40,9 @@ export async function trace(root) {
     const form = sheet.querySelector('form');
     if (message && form) flash(form, message);
     action(form, async body => {
-      await needle.mark(felt.code, body);
-      await load('第 ' + body.ordinal + ' 针已登记');
+      const result = await needle.mark(felt.code, body);
+      const resumed = result.resumed_jobs?.length;
+      await load('第 ' + body.ordinal + ' 针已登记' + (resumed ? '，' + resumed + ' 次待恢复回看已自动继续' : ''));
     });
   }
   if (!rows.length) { sheet.innerHTML = '<p class="empty">到实训毡片页登记第一块毡，再回来标注。</p>'; return; }
